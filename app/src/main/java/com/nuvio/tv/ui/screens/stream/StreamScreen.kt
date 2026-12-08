@@ -852,6 +852,13 @@ private fun RightStreamSection(
     modifier: Modifier = Modifier
 ) {
     val isRtl = isRtlLayout()
+    // Compact fork: persist the selected density independently of addon preferences.
+    val compactPreferences = LocalContext.current.getSharedPreferences(
+        "compact_stream_layout", android.content.Context.MODE_PRIVATE
+    )
+    var streamDensity by remember {
+        mutableStateOf(compactPreferences.getInt("density", 2).coerceIn(0, 2))
+    }
     var enter by remember { mutableStateOf(false) }
     var firstStreamFocusRequestId by remember { mutableStateOf(0) }
     var listHasFocus by remember { mutableStateOf(false) }
@@ -940,7 +947,11 @@ private fun RightStreamSection(
 
     Column(
         modifier = modifier
-            .padding(top = NuvioTheme.spacing.xxxl, end = NuvioTheme.spacing.xxxl, bottom = NuvioTheme.spacing.xxxl)
+            .padding(
+                top = if (streamDensity == 0) NuvioTheme.spacing.xxxl else 6.dp,
+                end = if (streamDensity == 0) NuvioTheme.spacing.xxxl else 8.dp,
+                bottom = if (streamDensity == 0) NuvioTheme.spacing.xxxl else 6.dp
+            )
     ) {
         androidx.compose.animation.AnimatedVisibility(
             visible = enter,
@@ -974,7 +985,7 @@ private fun RightStreamSection(
                             NuvioTheme.colors.BackgroundCard.copy(alpha = 0.5f)
                         }
                     )
-                    .padding(NuvioTheme.spacing.lg)
+                    .padding(if (streamDensity == 0) NuvioTheme.spacing.lg else 6.dp)
             ) {
                 val headerText = if (downloadMode) {
                     stringResource(R.string.catalog_download_choose_source)
@@ -994,6 +1005,31 @@ private fun RightStreamSection(
                             text = text,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = NuvioTheme.colors.TextPrimary
+                        )
+                    }
+                }
+
+                // Focusable density selector: press OK to cycle; persists across restarts.
+                Card(
+                    onClick = {
+                        streamDensity = (streamDensity + 1) % 3
+                        compactPreferences.edit().putInt("density", streamDensity).apply()
+                    },
+                    modifier = Modifier.height(26.dp),
+                    scale = CardDefaults.scale(focusedScale = 1f)
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Density: " + when (streamDensity) {
+                                0 -> "Standard"
+                                1 -> "Compact"
+                                else -> "Ultra compact"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
                         )
                     }
                 }
@@ -1055,6 +1091,7 @@ private fun RightStreamSection(
                         }
                         else -> {
                             StreamsList(
+                                streamDensity = streamDensity,
                                 streams = streams,
                                 sharedStream = sharedStream,
                                 partySource = partySource,
@@ -1183,6 +1220,7 @@ private fun EmptyState(downloadMode: Boolean) {
 @Composable
 private fun StreamsList(
     streams: List<Stream>,
+    streamDensity: Int = 0,
     sharedStream: SharedStream?,
     partySource: PartySource?,
     onSharedStreamSelected: (Stream) -> Unit,
@@ -1351,14 +1389,16 @@ private fun StreamsList(
                     else -> false
                 }
             },
-        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
-        contentPadding = PaddingValues(start = NuvioTheme.spacing.sm, end = NuvioTheme.spacing.sm, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxl)
+        verticalArrangement = Arrangement.spacedBy(if (streamDensity == 0) NuvioTheme.spacing.md else 2.dp),
+        contentPadding = if (streamDensity == 0) {
+            PaddingValues(start = NuvioTheme.spacing.sm, end = NuvioTheme.spacing.sm, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxl)
+        } else PaddingValues(horizontal = 2.dp, vertical = 2.dp)
     ) {
         sharedStream?.let { shared ->
             item(key = "party_shared_stream") {
                 Column(
-                    modifier = Modifier.padding(vertical = NuvioTheme.spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+                    modifier = Modifier.padding(vertical = if (streamDensity == 0) NuvioTheme.spacing.xs else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (streamDensity == 0) NuvioTheme.spacing.sm else 0.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.party_shared_by, shared.hostName),
@@ -1366,9 +1406,10 @@ private fun StreamsList(
                         color = NuvioTheme.colors.TextSecondary,
                         modifier = Modifier.padding(start = NuvioTheme.spacing.xs)
                     )
-                    StreamProviderHeader(streamProviderHeader(shared.stream))
+                    if (streamDensity == 0) StreamProviderHeader(streamProviderHeader(shared.stream))
                     StreamCard(
                         stream = shared.stream,
+                        streamDensity = streamDensity,
                         showFileSizeBadges = showFileSizeBadges,
                         showAddonLogo = showAddonLogo,
                         badgePlacement = badgePlacement,
@@ -1389,13 +1430,14 @@ private fun StreamsList(
             streamKeys[index]
         }) { index, stream ->
             Column(
-                modifier = Modifier.padding(vertical = NuvioTheme.spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+                modifier = Modifier.padding(vertical = if (streamDensity == 0) NuvioTheme.spacing.xs else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(if (streamDensity == 0) NuvioTheme.spacing.sm else 0.dp)
             ) {
-                StreamProviderHeader(streamProviderHeader(stream, streams.getOrNull(index - 1)))
+                if (streamDensity == 0) StreamProviderHeader(streamProviderHeader(stream, streams.getOrNull(index - 1)))
                 val isPartySource = partySource?.matches(stream) == true
                 StreamCard(
                     stream = stream,
+                    streamDensity = streamDensity,
                     showFileSizeBadges = showFileSizeBadges,
                     showAddonLogo = showAddonLogo,
                     badgePlacement = badgePlacement,
@@ -1453,7 +1495,8 @@ private fun StreamCard(
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onUpKey: (() -> Unit)? = null,
     outlined: Boolean = false,
-    label: String? = null
+    label: String? = null,
+    streamDensity: Int = 0
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -1519,6 +1562,43 @@ private fun StreamCard(
         },
         scale = CardDefaults.scale(focusedScale = 1f)
     ) {
+        if (streamDensity != 0) {
+            val compactDescription = remember(streamDescription, streamName, stream.addonName) {
+                streamDescription.orEmpty().lineSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && it != streamName }
+                    .joinToString(" · ")
+                    .ifBlank { stream.addonName }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .height(if (streamDensity == 2) 28.dp else 40.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (label == null) streamName else "$streamName · $label",
+                    modifier = Modifier.weight(0.43f),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        textDirection = streamName.contentTextDirection()
+                    ),
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = compactDescription,
+                    modifier = Modifier.weight(0.57f),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        textDirection = compactDescription.contentTextDirection()
+                    ),
+                    color = NuvioTheme.extendedColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1626,6 +1706,7 @@ private fun StreamCard(
                     )
                 }
             }
+        }
         }
     }
 }

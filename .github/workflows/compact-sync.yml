@@ -1,0 +1,41 @@
+name: Sync Compact upstream
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: compact-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'wtafe/NuvioPlusIPTV' && github.ref_name == 'compact-streams'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: compact-streams
+          fetch-depth: 0
+          token: ${{ secrets.COMPACT_SYNC_TOKEN || github.token }}
+      - name: Merge newest upstream release without overriding conflicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=$(gh release list -R homelessbrian/NuvioPlusIPTV --limit 50 --json tagName,isDraft --jq '[.[] | select(.isDraft == false) | .tagName | select(test("^v?[0-9]+\\.[0-9]+\\.[0-9]+"))][0] // empty')
+          test -n "$TAG"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/homelessbrian/NuvioPlusIPTV.git "refs/tags/$TAG"
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "Upstream release $TAG already included." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git merge --no-edit FETCH_HEAD
+          # Fail closed if the compact marker or package/update routing disappears.
+          grep -F 'compact_stream_layout' app/src/main/java/com/nuvio/tv/ui/screens/stream/StreamScreen.kt
+          grep -F 'com.nuvio.livetv.compact' app/build.gradle.kts
+          grep -F 'wtafe' app/build.gradle.kts
+          git push origin HEAD:compact-streams
+          echo "Merged $TAG. Run Compact APK to build and test before publishing." >> "$GITHUB_STEP_SUMMARY"

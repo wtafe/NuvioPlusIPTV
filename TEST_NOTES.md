@@ -9,12 +9,16 @@ headings as changes land on dev. Typing in the box uses the box instead and leav
 
 ## Live TV
 
+- Channels matched by hand (Assign EPG) to another playlist's built-in guide now keep that guide when syncing between the TV and phone apps
+
 ## Rewind Anytime
 
 ## Recordings
-- Series recordings: if catch-up keeps failing on the series' playlist, the episode is saved from the same channel in your other playlists (Backup Channels in the series menu: Automatic, Off, or untick copies)
+
 
 ## Sports
 
+
 ## Other
-- VPN import: if the TV has no working file picker (some Google TVs say "You don't have an app that can do this"), your own file manager opens instead; you can also open a .ovpn, .conf or ZIP file with Nuvio + IPTV from a file manager to import it
+
+- Hold OK on Favorites or one of your own groups: new "Sort by name (A–Z)" puts that list in A–Z order (you can still move channels afterwards)
